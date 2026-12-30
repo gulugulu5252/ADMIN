@@ -27,6 +27,7 @@ textarea{font:inherit;width:100%;padding:12px;border-radius:18px;border:1px soli
 <div data-view="couples" class="card"><div class="scroll"><table><thead><tr><th>Couple</th><th>Messages</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div>
 <div data-view="feedback" class="card scroll"><table><thead><tr><th>From</th><th>Feedback</th><th>Status</th></tr></thead><tbody id="fb"></tbody></table></div>
 <div data-view="updates"><div class="card"><h3 id="formhead">New update</h3><input id="title" placeholder="Title, e.g. Photo sharing is here" maxlength="120"><textarea id="text" rows="4" placeholder="What is new?"></textarea><button id="post">Publish update</button></div><div class="card" id="posts"></div></div>
+<div class="card"><h3>Change password</h3><input id="np" type="password" autocomplete="new-password" placeholder="New password (8+ characters)"><input id="np2" type="password" autocomplete="new-password" placeholder="Type it again"><button id="chg">Save new password</button></div>
 <button id="refresh">Refresh</button><button id="out">Log out</button></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -65,6 +66,13 @@ function drawMembers() {
       btn(blocked ? 'Unblock' : 'Block', async () => {
         if (!confirm((blocked ? 'Unblock ' : 'Block ') + m.email + '?')) return;
         await call('gg_block', { p_id: m.id, p_block: !blocked }); load();
+      }),
+      btn('Reset password', async () => {
+        const p = prompt('Temporary password for ' + m.email + ' (8+ characters)');
+        if (p === null) return;
+        if (p.length < 8) return alert('Use at least 8 characters.');
+        const { error } = await db.rpc('gg_reset_password', { p_id: m.id, p_password: p });
+        alert(error ? error.message : 'Done. Send this temporary password to ' + m.email + ' privately.');
       }));
   }
 }
@@ -109,6 +117,15 @@ $('post').onclick = async () => {
   editing = null; $('title').value = $('text').value = ''; $('formhead').textContent = 'New update'; $('post').textContent = 'Publish update';
   load();
 };
+$('chg').onclick = async () => {
+  const p = $('np').value;
+  if (p.length < 8) return alert('Use at least 8 characters.');
+  if (p !== $('np2').value) return alert('The two passwords do not match.');
+  const { error } = await db.auth.updateUser({ password: p });
+  if (error) return alert(error.message);
+  $('np').value = $('np2').value = '';
+  alert('Password changed.');
+};
 $('search').oninput = drawMembers;
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
 tab('home');
@@ -117,4 +134,3 @@ $('refresh').onclick = load;
 $('out').onclick = async () => { await db.auth.signOut(); load(); };
 load();
 </script></body></html>
- 
